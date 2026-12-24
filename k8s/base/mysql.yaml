@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysqldata
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # never run two MySQL pods on the same volume
+  selector:
+    matchLabels: { app: db }
+  template:
+    metadata:
+      labels: { app: db }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - containerPort: 3306
+          env:
+            - { name: MYSQL_DATABASE, value: eventhive }
+            - { name: MYSQL_USER, value: eventhive }
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-secret, key: password }
+            - { name: MYSQL_RANDOM_ROOT_PASSWORD, value: "yes" }
+          readinessProbe:
+            exec:
+              command: [mysqladmin, ping, -h, 127.0.0.1]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mysqldata
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  selector: { app: db }
+  ports:
+    - port: 3306

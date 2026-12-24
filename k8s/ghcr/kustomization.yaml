@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+# Replace OWNER with your GitHub username in lowercase.
+images:
+  - name: eventhive-backend
+    newName: ghcr.io/OWNER/eventhive-backend
+    newTag: latest
+  - name: eventhive-frontend
+    newName: ghcr.io/OWNER/eventhive-frontend
+    newTag: latest

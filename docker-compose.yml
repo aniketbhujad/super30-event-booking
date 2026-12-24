@@ -1,0 +1,41 @@
+name: eventhive
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: eventhive
+      MYSQL_USER: eventhive
+      MYSQL_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  backend:
+    build: ./backend
+    image: eventhive-backend:local
+    environment:
+      DB_URL: jdbc:mysql://db:3306/eventhive
+      DB_USER: eventhive
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: eventhive-frontend:local
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mysqldata:

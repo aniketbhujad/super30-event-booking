@@ -1,0 +1,42 @@
+# EC2: pulls the images that GitHub Actions pushed to GHCR. Needs a .env file (see .env.example).
+name: eventhive
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: eventhive
+      MYSQL_USER: eventhive
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      # TCP ping only succeeds once MySQL has finished its first-time setup.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  backend:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER in .env}/eventhive-backend:${TAG:-latest}
+    environment:
+      DB_URL: jdbc:mysql://db:3306/eventhive
+      DB_USER: eventhive
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/${GHCR_OWNER}/eventhive-frontend:${TAG:-latest}
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mysqldata:
